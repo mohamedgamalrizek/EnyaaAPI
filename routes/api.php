@@ -148,13 +148,6 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("appointment_rescheduled", [AppointmentController::class, 'appointmentResch']);
     Route::post("update_appointment_to_paid", [AppointmentController::class, 'updateStatusToPaid']);
 
-    
-    //AppointmentStatusLogController
-    Route::get("get_appointment_status_log", [AppointmentStatusLogController::class, 'getData']);
-    Route::get("get_appointment_status_log/{id}", [AppointmentStatusLogController::class, 'getDataById']);
-    Route::get("get_appointment_status_log_page", [AppointmentStatusLogController::class, 'getDataPeg']);
-
-
     //Appointment Cancellation
     Route::post("appointment_cancellation", [AppointmentCancellationRedController::class, 'addData']);
     Route::post("delete_appointment_cancellation", [AppointmentCancellationRedController::class, 'deleteDataByUser']);
@@ -347,6 +340,11 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1'], function () {
     Route::get("get_appointments/doctor/{id}", [AppointmentController::class, 'getDataByDoctorId']);
     Route::get("get_appointments/doctor_id/page", [AppointmentController::class, 'getDataPegDrId']);
 
+    //AppointmentStatusLogController
+    Route::get("get_appointment_status_log", [AppointmentStatusLogController::class, 'getData']);
+    Route::get("get_appointment_status_log_page", [AppointmentStatusLogController::class, 'getDataPeg']);
+    Route::get("get_appointment_status_log/{id}", [AppointmentStatusLogController::class, 'getDataById']);
+
 
 
     //Appointment Cancellation
@@ -513,5 +511,4 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1'], function () {
 
 
 });
-
 
