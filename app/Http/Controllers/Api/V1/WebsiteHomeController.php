@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\CentralLogics\Helpers;
+use App\Http\Controllers\Controller;
+use App\Models\BlogModel;
+use App\Models\WebsiteHomeContentModel;
+use App\Models\WebsiteHomeFeatureModel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class WebsiteHomeController extends Controller
+{
+    private function getContent()
+    {
+        $content = WebsiteHomeContentModel::first();
+
+        if (!$content) {
+            $content = new WebsiteHomeContentModel;
+            $content->save();
+        }
+
+        return $content;
+    }
+
+    public function getData()
+    {
+        $response = [
+            "response" => 200,
+            "data" => [
+                "content" => $this->getContent(),
+                "features" => WebsiteHomeFeatureModel::orderBy('sort_order')->orderBy('id')->get(),
+            ],
+        ];
+
+        return response($response, 200);
+    }
+
+    public function getPublicHome()
+    {
+        $latestBlogs = BlogModel::with('category')
+            ->where('is_published', true)
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->limit(3)
+            ->get();
+
+        $response = [
+            "response" => 200,
+            "data" => [
+                "content" => $this->getContent(),
+                "features" => WebsiteHomeFeatureModel::where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->limit(6)
+                    ->get(),
+                "latest_blogs" => $latestBlogs,
+            ],
+        ];
+
+        return response($response, 200);
+    }
+
+    public function updateData(Request $request)
+    {
+        try {
+            $dataModel = $this->getContent();
+            $fields = [
+                'hero_title',
+                'hero_description',
+                'hero_sub_description',
+                'hero_button_text',
+                'hero_button_href',
+                'features_title',
+                'features_description',
+                'cta_title',
+                'cta_description',
+                'cta_first_icon',
+                'cta_first_title',
+                'cta_second_icon',
+                'cta_second_title',
+                'cta_button_text',
+                'cta_button_href',
+            ];
+
+            foreach ($fields as $field) {
+                if ($request->has($field)) {
+                    $dataModel->{$field} = $request->{$field};
+                }
+            }
+
+            if ($request->hasFile('hero_banner')) {
+                if ($dataModel->hero_banner) {
+                    Helpers::deleteImage($dataModel->hero_banner);
+                }
+                $dataModel->hero_banner = Helpers::uploadImage('website/home/', $request->file('hero_banner'));
+            }
+
+            $dataModel->save();
+
+            return Helpers::successResponse("successfully updated");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
+    public function removeHeroBanner()
+    {
+        try {
+            $dataModel = $this->getContent();
+            if ($dataModel->hero_banner) {
+                Helpers::deleteImage($dataModel->hero_banner);
+                $dataModel->hero_banner = null;
+                $dataModel->save();
+            }
+
+            return Helpers::successResponse("successfully");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
+    public function addFeature(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response(["response" => 400], 400);
+        }
+
+        try {
+            $dataModel = new WebsiteHomeFeatureModel;
+            $dataModel->icon = $request->icon;
+            $dataModel->title = $request->title;
+            $dataModel->description = $request->description;
+            $dataModel->sort_order = $request->sort_order ?? 0;
+            $dataModel->is_active = $request->has('is_active') ? filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN) : true;
+            $dataModel->save();
+
+            return Helpers::successWithIdResponse("successfully", $dataModel->id);
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
+    public function updateFeature(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response(["response" => 400], 400);
+        }
+
+        try {
+            $dataModel = WebsiteHomeFeatureModel::where('id', $request->id)->first();
+
+            if (!$dataModel) {
+                return Helpers::errorResponse("not found");
+            }
+
+            foreach (['icon', 'title', 'description', 'sort_order'] as $field) {
+                if ($request->has($field)) {
+                    $dataModel->{$field} = $request->{$field};
+                }
+            }
+            if ($request->has('is_active')) {
+                $dataModel->is_active = filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            $dataModel->save();
+
+            return Helpers::successResponse("successfully updated");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
+    public function deleteFeature(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response(["response" => 400], 400);
+        }
+
+        try {
+            $dataModel = WebsiteHomeFeatureModel::where('id', $request->id)->first();
+
+            if (!$dataModel) {
+                return Helpers::errorResponse("not found");
+            }
+
+            $dataModel->delete();
+
+            return Helpers::successResponse("successfully deleted");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+}
