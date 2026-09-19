@@ -12,9 +12,13 @@ class WebsiteContactMessageModel extends Model
     protected $table = 'website_contact_messages';
 
     protected $fillable = [
+        'first_name',
+        'last_name',
         'name',
         'email',
+        'country_code',
         'phone',
+        'date',
         'subject',
         'message',
         'status',

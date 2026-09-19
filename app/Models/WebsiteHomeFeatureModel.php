@@ -14,7 +14,9 @@ class WebsiteHomeFeatureModel extends Model
     protected $fillable = [
         'icon',
         'title',
+        'title_ar',
         'description',
+        'description_ar',
         'sort_order',
         'is_active',
     ];

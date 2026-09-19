@@ -11,6 +11,27 @@ use Illuminate\Support\Str;
 
 class BlogController extends Controller
 {
+    private function language(Request $request)
+    {
+        return in_array($request->query('lang') ?: $request->query('language'), ['ar', 'arabic']) ? 'ar' : 'en';
+    }
+
+    private function localizeItem($item, $lang, array $fields)
+    {
+        $hiddenFields = [];
+        foreach ($fields as $field) {
+            $translatedField = $field . '_' . $lang;
+            if ($lang === 'ar' && !empty($item->{$translatedField})) {
+                $item->{$field} = $item->{$translatedField};
+            }
+            $hiddenFields[] = $field . '_ar';
+        }
+
+        $item->makeHidden($hiddenFields);
+
+        return $item;
+    }
+
     private function slug($title, $ignoreId = null)
     {
         $baseSlug = Str::slug($title) ?: 'blog-' . uniqid();
@@ -45,6 +66,7 @@ class BlogController extends Controller
 
     public function getPublicBlogs(Request $request)
     {
+        $lang = $this->language($request);
         $query = BlogModel::with('category')
             ->where('is_published', true)
             ->orderByRaw('COALESCE(published_at, created_at) DESC');
@@ -55,27 +77,47 @@ class BlogController extends Controller
             });
         }
 
+        $blogs = $query->paginate($request->per_page ?? 10);
+        $blogs->getCollection()->transform(function ($blog) use ($lang) {
+            $this->localizeItem($blog, $lang, ['title', 'description', 'content']);
+            if ($blog->category) {
+                $this->localizeItem($blog->category, $lang, ['name']);
+            }
+            return $blog;
+        });
+
         return response([
             "response" => 200,
-            "data" => $query->paginate($request->per_page ?? 10),
+            "data" => $blogs,
         ], 200);
     }
 
-    public function getPublicBlogBySlug($slug)
+    public function getPublicBlogBySlug(Request $request, $slug)
     {
+        $blog = BlogModel::with('category')
+            ->where('slug', $slug)
+            ->where('is_published', true)
+            ->first();
+
+        if ($blog) {
+            $lang = $this->language($request);
+            $this->localizeItem($blog, $lang, ['title', 'description', 'content']);
+            if ($blog->category) {
+                $this->localizeItem($blog->category, $lang, ['name']);
+            }
+        }
+
         return response([
             "response" => 200,
-            "data" => BlogModel::with('category')
-                ->where('slug', $slug)
-                ->where('is_published', true)
-                ->first(),
+            "data" => $blog,
         ], 200);
     }
 
     public function addData(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required',
+            'title' => 'required_without:title_ar',
+            'title_ar' => 'required_without:title',
         ]);
 
         if ($validator->fails()) {
@@ -85,10 +127,13 @@ class BlogController extends Controller
         try {
             $dataModel = new BlogModel;
             $dataModel->blog_category_id = $request->blog_category_id;
-            $dataModel->title = $request->title;
-            $dataModel->slug = $request->slug ? $this->slug($request->slug) : $this->slug($request->title);
-            $dataModel->description = $request->description;
-            $dataModel->content = $request->content;
+            $dataModel->title = $request->title ?: $request->title_ar;
+            $dataModel->title_ar = $request->title_ar;
+            $dataModel->slug = $request->slug ? $this->slug($request->slug) : $this->slug($dataModel->title);
+            $dataModel->description = $request->description ?: $request->description_ar;
+            $dataModel->description_ar = $request->description_ar;
+            $dataModel->content = $request->content ?: $request->content_ar;
+            $dataModel->content_ar = $request->content_ar;
             $dataModel->is_published = $request->has('is_published') ? filter_var($request->is_published, FILTER_VALIDATE_BOOLEAN) : true;
             $dataModel->published_at = $request->published_at ?: date("Y-m-d H:i:s");
 
@@ -120,7 +165,7 @@ class BlogController extends Controller
                 return Helpers::errorResponse("not found");
             }
 
-            foreach (['blog_category_id', 'title', 'description', 'content', 'published_at'] as $field) {
+            foreach (['blog_category_id', 'title', 'title_ar', 'description', 'description_ar', 'content', 'content_ar', 'published_at'] as $field) {
                 if ($request->has($field)) {
                     $dataModel->{$field} = $request->{$field};
                 }

@@ -27,11 +27,32 @@ class BlogCategoryController extends Controller
         return $slug;
     }
 
-    public function getData()
+    private function language(Request $request)
     {
+        return in_array($request->query('lang') ?: $request->query('language'), ['ar', 'arabic']) ? 'ar' : 'en';
+    }
+
+    private function localizeItem($item, $lang)
+    {
+        if ($lang === 'ar' && !empty($item->name_ar)) {
+            $item->name = $item->name_ar;
+        }
+
+        $item->makeHidden(['name_ar']);
+
+        return $item;
+    }
+
+    public function getData(Request $request)
+    {
+        $data = BlogCategoryModel::orderBy('created_at', 'DESC')->get();
+        if ($request->query('lang')) {
+            $data = $data->map(fn ($category) => $this->localizeItem($category, $this->language($request)));
+        }
+
         return response([
             "response" => 200,
-            "data" => BlogCategoryModel::orderBy('created_at', 'DESC')->get(),
+            "data" => $data,
         ], 200);
     }
 
@@ -46,7 +67,8 @@ class BlogCategoryController extends Controller
     public function addData(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required',
+            'name' => 'required_without:name_ar',
+            'name_ar' => 'required_without:name',
         ]);
 
         if ($validator->fails()) {
@@ -55,8 +77,9 @@ class BlogCategoryController extends Controller
 
         try {
             $dataModel = new BlogCategoryModel;
-            $dataModel->name = $request->name;
-            $dataModel->slug = $request->slug ? $this->slug($request->slug) : $this->slug($request->name);
+            $dataModel->name = $request->name ?: $request->name_ar;
+            $dataModel->name_ar = $request->name_ar;
+            $dataModel->slug = $request->slug ? $this->slug($request->slug) : $this->slug($dataModel->name);
             $dataModel->is_active = $request->has('is_active') ? filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN) : true;
             $dataModel->save();
 
@@ -84,6 +107,9 @@ class BlogCategoryController extends Controller
 
             if ($request->has('name')) {
                 $dataModel->name = $request->name;
+            }
+            if ($request->has('name_ar')) {
+                $dataModel->name_ar = $request->name_ar;
             }
             if ($request->has('slug')) {
                 $dataModel->slug = $this->slug($request->slug ?: $dataModel->name, $dataModel->id);

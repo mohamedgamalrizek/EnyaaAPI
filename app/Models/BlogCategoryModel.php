@@ -13,6 +13,7 @@ class BlogCategoryModel extends Model
 
     protected $fillable = [
         'name',
+        'name_ar',
         'slug',
         'is_active',
     ];

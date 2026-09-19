@@ -14,9 +14,12 @@ class BlogModel extends Model
     protected $fillable = [
         'blog_category_id',
         'title',
+        'title_ar',
         'slug',
         'description',
+        'description_ar',
         'content',
+        'content_ar',
         'image',
         'is_published',
         'published_at',

@@ -9,6 +9,27 @@ use Illuminate\Http\Request;
 
 class WebsiteAboutController extends Controller
 {
+    private function language(Request $request)
+    {
+        return in_array($request->query('lang') ?: $request->query('language'), ['ar', 'arabic']) ? 'ar' : 'en';
+    }
+
+    private function localizeItem($item, $lang, array $fields)
+    {
+        $hiddenFields = [];
+        foreach ($fields as $field) {
+            $translatedField = $field . '_' . $lang;
+            if ($lang === 'ar' && !empty($item->{$translatedField})) {
+                $item->{$field} = $item->{$translatedField};
+            }
+            $hiddenFields[] = $field . '_ar';
+        }
+
+        $item->makeHidden($hiddenFields);
+
+        return $item;
+    }
+
     private function getContent()
     {
         $content = WebsiteAboutContentModel::first();
@@ -21,11 +42,24 @@ class WebsiteAboutController extends Controller
         return $content;
     }
 
-    public function getData()
+    public function getData(Request $request)
     {
+        $content = $this->getContent();
+        if ($request->query('lang')) {
+            $content = $this->localizeItem($content, $this->language($request), [
+                'description',
+                'section_one_title',
+                'section_one_description',
+                'section_two_title',
+                'section_two_description_one',
+                'section_two_description_two',
+                'section_two_description_three',
+            ]);
+        }
+
         return response([
             "response" => 200,
-            "data" => $this->getContent(),
+            "data" => $content,
         ], 200);
     }
 
@@ -35,12 +69,19 @@ class WebsiteAboutController extends Controller
             $dataModel = $this->getContent();
             $fields = [
                 'description',
+                'description_ar',
                 'section_one_title',
+                'section_one_title_ar',
                 'section_one_description',
+                'section_one_description_ar',
                 'section_two_title',
+                'section_two_title_ar',
                 'section_two_description_one',
+                'section_two_description_one_ar',
                 'section_two_description_two',
+                'section_two_description_two_ar',
                 'section_two_description_three',
+                'section_two_description_three_ar',
             ];
 
             foreach ($fields as $field) {

@@ -13,8 +13,11 @@ class WebsiteContactMessageController extends Controller
     public function addData(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required',
-            'email' => 'required|email',
+            'first_name' => 'required',
+            'last_name' => 'required',
+            'country_code' => 'required',
+            'phone' => 'required',
+            'date' => 'required',
             'message' => 'required',
         ]);
 
@@ -24,8 +27,12 @@ class WebsiteContactMessageController extends Controller
 
         try {
             $dataModel = new WebsiteContactMessageModel;
-            $dataModel->name = $request->name;
-            $dataModel->email = $request->email;
+            $dataModel->first_name = $request->first_name;
+            $dataModel->last_name = $request->last_name;
+            $dataModel->country_code = $request->country_code;
+            $dataModel->date = $request->date;
+            $dataModel->name = trim($request->first_name . ' ' . $request->last_name);
+            $dataModel->email = $request->email ?? '';
             $dataModel->phone = $request->phone;
             $dataModel->subject = $request->subject;
             $dataModel->message = $request->message;

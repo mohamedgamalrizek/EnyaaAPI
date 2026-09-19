@@ -10,6 +10,23 @@ use Illuminate\Support\Facades\Validator;
 
 class WebsiteFaqController extends Controller
 {
+    private function language(Request $request)
+    {
+        return in_array($request->query('lang') ?: $request->query('language'), ['ar', 'arabic']) ? 'ar' : 'en';
+    }
+
+    private function localizeItem($item, $lang)
+    {
+        if ($lang === 'ar') {
+            $item->question = $item->question_ar ?: $item->question;
+            $item->answer = $item->answer_ar ?: $item->answer;
+        }
+
+        $item->makeHidden(['question_ar', 'answer_ar']);
+
+        return $item;
+    }
+
     public function getData()
     {
         return response([
@@ -18,22 +35,27 @@ class WebsiteFaqController extends Controller
         ], 200);
     }
 
-    public function getPublicData()
+    public function getPublicData(Request $request)
     {
+        $lang = $this->language($request);
+
         return response([
             "response" => 200,
             "data" => WebsiteFaqModel::where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(),
+                ->get()
+                ->map(fn ($faq) => $this->localizeItem($faq, $lang)),
         ], 200);
     }
 
     public function addData(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'question' => 'required',
-            'answer' => 'required',
+            'question' => 'required_without:question_ar',
+            'question_ar' => 'required_without:question',
+            'answer' => 'required_without:answer_ar',
+            'answer_ar' => 'required_without:answer',
         ]);
 
         if ($validator->fails()) {
@@ -42,8 +64,10 @@ class WebsiteFaqController extends Controller
 
         try {
             $dataModel = new WebsiteFaqModel;
-            $dataModel->question = $request->question;
-            $dataModel->answer = $request->answer;
+            $dataModel->question = $request->question ?: $request->question_ar;
+            $dataModel->question_ar = $request->question_ar;
+            $dataModel->answer = $request->answer ?: $request->answer_ar;
+            $dataModel->answer_ar = $request->answer_ar;
             $dataModel->sort_order = $request->sort_order ?? 0;
             $dataModel->is_active = $request->has('is_active') ? filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN) : true;
             $dataModel->save();
@@ -70,7 +94,7 @@ class WebsiteFaqController extends Controller
                 return Helpers::errorResponse("not found");
             }
 
-            foreach (['question', 'answer', 'sort_order'] as $field) {
+            foreach (['question', 'question_ar', 'answer', 'answer_ar', 'sort_order'] as $field) {
                 if ($request->has($field)) {
                     $dataModel->{$field} = $request->{$field};
                 }

@@ -61,6 +61,7 @@ use App\Http\Controllers\Api\V1\BlogController;
 use App\Http\Controllers\Api\V1\WebsiteContactMessageController;
 use App\Http\Controllers\Api\V1\WebsiteFaqController;
 use App\Http\Controllers\Api\V1\WebsiteAboutController;
+use App\Http\Controllers\Api\V1\WebsiteServiceController;
 
 
 /*
@@ -280,6 +281,11 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("delete_blog", [BlogController::class, 'deleteData']);
     Route::post("remove_blog_image", [BlogController::class, 'removeImage']);
 
+    Route::post("update_website_services_section", [WebsiteServiceController::class, 'updateSection']);
+    Route::post("add_website_service", [WebsiteServiceController::class, 'addData']);
+    Route::post("update_website_service", [WebsiteServiceController::class, 'updateData']);
+    Route::post("delete_website_service", [WebsiteServiceController::class, 'deleteData']);
+
     Route::post("update_website_contact_message_status", [WebsiteContactMessageController::class, 'updateStatus']);
     Route::post("delete_website_contact_message", [WebsiteContactMessageController::class, 'deleteData']);
     Route::post("add_website_faq", [WebsiteFaqController::class, 'addData']);
@@ -288,6 +294,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("update_website_about", [WebsiteAboutController::class, 'updateData']);
     Route::get("get_website_home_admin", [WebsiteHomeController::class, 'getData']);
     Route::get("get_website_about_admin", [WebsiteAboutController::class, 'getData']);
+    Route::get("get_website_services_admin", [WebsiteServiceController::class, 'getData']);
     Route::get("get_blogs", [BlogController::class, 'getData']);
     Route::get("get_blogs/{id}", [BlogController::class, 'getDataById']);
     Route::get("get_website_contact_messages", [WebsiteContactMessageController::class, 'getData']);
@@ -550,6 +557,8 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1'], function () {
     Route::get("get_blog_categories/{id}", [BlogCategoryController::class, 'getDataById']);
     Route::get("get_public_blogs", [BlogController::class, 'getPublicBlogs']);
     Route::get("get_public_blog/{slug}", [BlogController::class, 'getPublicBlogBySlug']);
+    Route::get("get_website_services", [WebsiteServiceController::class, 'getPublicServices']);
+    Route::get("get_website_service/{slug}", [WebsiteServiceController::class, 'getPublicServiceBySlug']);
     Route::post("add_website_contact_message", [WebsiteContactMessageController::class, 'addData']);
     Route::get("get_website_faqs", [WebsiteFaqController::class, 'getPublicData']);
     Route::get("get_website_about", [WebsiteAboutController::class, 'getData']);

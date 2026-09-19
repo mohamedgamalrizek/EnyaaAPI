@@ -12,6 +12,30 @@ use Illuminate\Support\Facades\Validator;
 
 class WebsiteHomeController extends Controller
 {
+    private function language(Request $request)
+    {
+        return in_array($request->query('lang') ?: $request->query('language'), ['ar', 'arabic']) ? 'ar' : 'en';
+    }
+
+    private function localizedValue($item, $field, $lang)
+    {
+        $translatedField = $field . '_' . $lang;
+        return $lang === 'ar' && !empty($item->{$translatedField}) ? $item->{$translatedField} : $item->{$field};
+    }
+
+    private function localizeItem($item, $lang, array $fields)
+    {
+        $hiddenFields = [];
+        foreach ($fields as $field) {
+            $item->{$field} = $this->localizedValue($item, $field, $lang);
+            $hiddenFields[] = $field . '_ar';
+        }
+
+        $item->makeHidden($hiddenFields);
+
+        return $item;
+    }
+
     private function getContent()
     {
         $content = WebsiteHomeContentModel::first();
@@ -37,23 +61,46 @@ class WebsiteHomeController extends Controller
         return response($response, 200);
     }
 
-    public function getPublicHome()
+    public function getPublicHome(Request $request)
     {
+        $lang = $this->language($request);
         $latestBlogs = BlogModel::with('category')
             ->where('is_published', true)
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->limit(3)
-            ->get();
+            ->get()
+            ->map(function ($blog) use ($lang) {
+                $this->localizeItem($blog, $lang, ['title', 'description', 'content']);
+                if ($blog->category) {
+                    $this->localizeItem($blog->category, $lang, ['name']);
+                }
+                return $blog;
+            });
+
+        $content = $this->localizeItem($this->getContent(), $lang, [
+            'hero_title',
+            'hero_description',
+            'hero_sub_description',
+            'hero_button_text',
+            'features_title',
+            'features_description',
+            'cta_title',
+            'cta_description',
+            'cta_first_title',
+            'cta_second_title',
+            'cta_button_text',
+        ]);
 
         $response = [
             "response" => 200,
             "data" => [
-                "content" => $this->getContent(),
+                "content" => $content,
                 "features" => WebsiteHomeFeatureModel::where('is_active', true)
                     ->orderBy('sort_order')
                     ->orderBy('id')
                     ->limit(6)
-                    ->get(),
+                    ->get()
+                    ->map(fn ($feature) => $this->localizeItem($feature, $lang, ['title', 'description'])),
                 "latest_blogs" => $latestBlogs,
             ],
         ];
@@ -67,19 +114,30 @@ class WebsiteHomeController extends Controller
             $dataModel = $this->getContent();
             $fields = [
                 'hero_title',
+                'hero_title_ar',
                 'hero_description',
+                'hero_description_ar',
                 'hero_sub_description',
+                'hero_sub_description_ar',
                 'hero_button_text',
+                'hero_button_text_ar',
                 'hero_button_href',
                 'features_title',
+                'features_title_ar',
                 'features_description',
+                'features_description_ar',
                 'cta_title',
+                'cta_title_ar',
                 'cta_description',
+                'cta_description_ar',
                 'cta_first_icon',
                 'cta_first_title',
+                'cta_first_title_ar',
                 'cta_second_icon',
                 'cta_second_title',
+                'cta_second_title_ar',
                 'cta_button_text',
+                'cta_button_text_ar',
                 'cta_button_href',
             ];
 
@@ -123,7 +181,8 @@ class WebsiteHomeController extends Controller
     public function addFeature(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required',
+            'title' => 'required_without:title_ar',
+            'title_ar' => 'required_without:title',
         ]);
 
         if ($validator->fails()) {
@@ -133,8 +192,10 @@ class WebsiteHomeController extends Controller
         try {
             $dataModel = new WebsiteHomeFeatureModel;
             $dataModel->icon = $request->icon;
-            $dataModel->title = $request->title;
-            $dataModel->description = $request->description;
+            $dataModel->title = $request->title ?: $request->title_ar;
+            $dataModel->title_ar = $request->title_ar;
+            $dataModel->description = $request->description ?: $request->description_ar;
+            $dataModel->description_ar = $request->description_ar;
             $dataModel->sort_order = $request->sort_order ?? 0;
             $dataModel->is_active = $request->has('is_active') ? filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN) : true;
             $dataModel->save();
@@ -162,7 +223,7 @@ class WebsiteHomeController extends Controller
                 return Helpers::errorResponse("not found");
             }
 
-            foreach (['icon', 'title', 'description', 'sort_order'] as $field) {
+            foreach (['icon', 'title', 'title_ar', 'description', 'description_ar', 'sort_order'] as $field) {
                 if ($request->has($field)) {
                     $dataModel->{$field} = $request->{$field};
                 }
