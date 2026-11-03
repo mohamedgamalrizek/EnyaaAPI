@@ -19,6 +19,31 @@ use App\Http\Controllers\Api\V1\NotificationCentralController;
 class AllTransactionController extends Controller
 {
 
+    public function updateData(Request $request)
+    {
+        $values = $request->validate([
+            'id' => 'required|integer|min:1',
+            'payment_transaction_id' => 'present|nullable|string|max:250',
+            'notes' => 'present|nullable|string|max:250',
+        ]);
+        $roles = DB::table('users_role_assign')->join('roles', 'roles.id', '=', 'users_role_assign.role_id')
+            ->where('users_role_assign.user_id', $request->user()->id)->pluck('roles.id', 'roles.name');
+        $allowed = $roles->keys()->contains(fn ($name) => strtolower($name) === 'admin')
+            || DB::table('role_permission')->join('permission', 'permission.id', '=', 'role_permission.permission_id')
+                ->whereIn('role_permission.role_id', $roles->values())->where('permission.name', 'ALL_TRANSACTION_UPDATE')->exists();
+        abort_unless($allowed, 403, 'ليس لديك صلاحية تعديل المعاملات');
+        DB::transaction(function () use ($values) {
+            $transaction = DB::table('all_transaction')->where('id', $values['id'])->lockForUpdate()->first();
+            abort_unless($transaction, 404, 'المعاملة غير موجودة');
+            DB::table('all_transaction')->where('id', $values['id'])->update([
+                'payment_transaction_id' => $values['payment_transaction_id'],
+                'notes' => $values['notes'],
+                'updated_at' => now(),
+            ]);
+        });
+        return Helpers::successResponse('تم تحديث المعاملة بنجاح');
+    }
+
   function updateWalletMoneyData(Request $request)
     {
         

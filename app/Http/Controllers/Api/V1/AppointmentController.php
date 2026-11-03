@@ -111,8 +111,9 @@ class AppointmentController extends Controller
             'dept_id' => 'required',
             'type' => 'required',
             'payment_status' => 'required',
-            'total_amount' => 'required',
-            'fee' => 'required',
+            'total_amount' => 'required|numeric|min:0',
+            'fee' => 'required|numeric|min:0',
+            'unit_total_amount' => 'sometimes|required|numeric|min:0',
             'service_charge' => 'required',
             'invoice_description' => 'required'
 

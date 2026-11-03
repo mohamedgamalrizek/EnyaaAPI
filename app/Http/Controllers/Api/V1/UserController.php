@@ -20,6 +20,7 @@ class UserController extends Controller
   {
 
     $data = DB::table('users')
+      ->where('users.is_deleted', false)
       ->select(
         "id",
         "wallet_amount",
@@ -483,6 +484,7 @@ class UserController extends Controller
       // Define the base query
   
       $query = DB::table("users")
+      ->where("users.is_deleted", false)
       ->select('users.*',
       'users_role_assign.role_id',
       'roles.name as role_name'

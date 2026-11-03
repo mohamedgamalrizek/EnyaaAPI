@@ -82,6 +82,8 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 
 Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:sanctum'], function () {
 
+    Route::post("update_all_transaction", [AllTransactionController::class, 'updateData']);
+
     //Users
 
     Route::post("update_password", [UserController::class, 'updatePassword']);
@@ -134,6 +136,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
 
 
     //Patients
+    Route::post("delete_patient", [PatientController::class, 'deleteData']);
     Route::post("add_patient", [PatientController::class, 'addData']);
     Route::post("update_patient", [PatientController::class, 'updateData']);
     Route::post("remove_patient_image", [PatientController::class, 'removeImage']);

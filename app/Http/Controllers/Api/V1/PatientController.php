@@ -11,6 +11,82 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 class PatientController extends Controller
 {
+    public function deleteData(Request $request)
+    {
+        // JSON IDs may be numbers while text inputs send strings.
+        foreach (['id', 'confirmation'] as $field) {
+            if (is_int($request->input($field))) {
+                $request->merge([$field => (string) $request->input($field)]);
+            }
+        }
+        $request->validate(['id' => 'required|integer|min:1', 'confirmation' => 'required|integer|same:id']);
+        $roles = DB::table('users_role_assign')->join('roles', 'roles.id', '=', 'users_role_assign.role_id')
+            ->where('users_role_assign.user_id', $request->user()->id)->pluck('roles.id', 'roles.name');
+        $allowed = $roles->keys()->contains(fn ($name) => strtolower($name) === 'admin')
+            || DB::table('role_permission')->join('permission', 'permission.id', '=', 'role_permission.permission_id')
+                ->whereIn('role_permission.role_id', $roles->values())->where('permission.name', 'PATIENT_DELETE')->exists();
+        abort_unless($allowed, 403, 'You do not have permission to delete patients.');
+
+        $files = DB::transaction(function () use ($request) {
+            $patient = DB::table('patients')->where('id', $request->id)->lockForUpdate()->first();
+            abort_unless($patient, 404, 'Patient not found.');
+            $appointments = DB::table('appointments')->where('patient_id', $patient->id)->lockForUpdate()->pluck('id');
+            $related = fn ($table) => DB::table($table)->where(function ($q) use ($patient, $appointments) {
+                $q->where('patient_id', $patient->id)->orWhereIn('appointment_id', $appointments);
+            });
+            $prescriptions = $related('prescription')->lockForUpdate()->get();
+            $invoices = $related('appointment_invoice')->lockForUpdate()->pluck('id');
+            $transactions = $related('all_transaction')->lockForUpdate()->pluck('id');
+            $patientFiles = DB::table('patient_files')->where('patient_id', $patient->id)->lockForUpdate()->get();
+            $files = $patientFiles->pluck('file')->merge($prescriptions->pluck('pdf_file'))->push($patient->image)
+                ->filter(fn ($file) => $file && $file !== 'def.png')->unique()->values();
+
+            foreach (['user_notification', 'doctor_notification', 'admin_notification'] as $table) {
+                DB::table($table)->where(function ($q) use ($table, $appointments, $transactions, $prescriptions, $patientFiles) {
+                    $q->whereIn('appointment_id', $appointments);
+                    if ($table !== 'doctor_notification') $q->orWhereIn('txn_id', $transactions);
+                    if ($table !== 'admin_notification') {
+                        $q->orWhereIn('prescription_id', $prescriptions->pluck('id'))->orWhereIn('file_id', $patientFiles->pluck('id'));
+                    }
+                })->delete();
+            }
+            DB::table('prescription_item')->whereIn('prescription_id', $prescriptions->pluck('id'))->delete();
+            DB::table('appointment_payments')->whereIn('invoice_id', $invoices)->orWhereIn('txn_id', $transactions)->delete();
+            DB::table('appointments_invoice_item')->whereIn('invoice_id', $invoices)->delete();
+            foreach (['appointment_cancellation_req', 'appointment_checkin', 'coupon_use', 'doctors_review'] as $table) {
+                DB::table($table)->whereIn('appointment_id', $appointments)->delete();
+            }
+            foreach (['appointment_status_log', 'prescription', 'appointment_invoice', 'all_transaction'] as $table) $related($table)->delete();
+            DB::table('patient_files')->where('patient_id', $patient->id)->delete();
+            DB::table('appointments')->whereIn('id', $appointments)->delete();
+            DB::table('patients')->where('id', $patient->id)->delete();
+            return $files;
+        });
+
+        // Files are removed only after the database transaction commits.
+        $cleanupFailed = false;
+        foreach ($files as $file) {
+            try {
+                // Preserve files still referenced by another patient or prescription.
+                if (DB::table('patients')->where('image', $file)->exists()
+                    || DB::table('patient_files')->where('file', $file)->exists()
+                    || DB::table('prescription')->where('pdf_file', $file)->exists()) continue;
+                if (str_contains($file, '..') || str_starts_with($file, '/') || str_contains($file, '://')) {
+                    $cleanupFailed = true;
+                    continue;
+                }
+                $disk = \Illuminate\Support\Facades\Storage::disk('public');
+                if ($disk->exists($file) && !$disk->delete($file)) $cleanupFailed = true;
+            } catch (\Throwable $error) {
+                report($error);
+                $cleanupFailed = true;
+            }
+        }
+        return response()->json(['response' => 200, 'message' => $cleanupFailed
+            ? 'Patient records deleted, but some uploaded files could not be removed. Please contact the administrator.'
+            : 'Patient and related data deleted successfully.', 'cleanup_pending' => $cleanupFailed]);
+    }
+
     //add new data
     function addData(Request $request){
 
