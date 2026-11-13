@@ -58,6 +58,8 @@ use App\Http\Controllers\Api\V1\ContactFormInboxController;
 use App\Http\Controllers\Api\V1\WebsiteHomeController;
 use App\Http\Controllers\Api\V1\BlogCategoryController;
 use App\Http\Controllers\Api\V1\BlogController;
+use App\Http\Controllers\Api\V1\WebsiteBlogSectionController;
+use App\Http\Controllers\Api\V1\WebsiteContactSectionController;
 use App\Http\Controllers\Api\V1\WebsiteContactMessageController;
 use App\Http\Controllers\Api\V1\WebsiteFaqController;
 use App\Http\Controllers\Api\V1\WebsiteAboutController;
@@ -271,6 +273,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     //Website Management
     Route::post("update_website_home", [WebsiteHomeController::class, 'updateData']);
     Route::post("remove_website_home_banner", [WebsiteHomeController::class, 'removeHeroBanner']);
+    Route::post("remove_website_home_review_image", [WebsiteHomeController::class, 'removeReviewImage']);
     Route::post("add_website_home_feature", [WebsiteHomeController::class, 'addFeature']);
     Route::post("update_website_home_feature", [WebsiteHomeController::class, 'updateFeature']);
     Route::post("delete_website_home_feature", [WebsiteHomeController::class, 'deleteFeature']);
@@ -279,6 +282,12 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("update_blog_category", [BlogCategoryController::class, 'updateData']);
     Route::post("delete_blog_category", [BlogCategoryController::class, 'deleteData']);
 
+    Route::get("get_website_blog_section_admin", [WebsiteBlogSectionController::class, 'getData']);
+    Route::get("get_website_contact_section_admin", [WebsiteContactSectionController::class, 'getData']);
+    Route::post("update_website_blog_section", [WebsiteBlogSectionController::class, 'updateData']);
+    Route::post("update_website_contact_section", [WebsiteContactSectionController::class, 'updateData']);
+    Route::post("remove_website_blog_section_background", [WebsiteBlogSectionController::class, 'removeImage']);
+    Route::post("remove_website_contact_section_background", [WebsiteContactSectionController::class, 'removeImage']);
     Route::post("add_blog", [BlogController::class, 'addData']);
     Route::post("update_blog", [BlogController::class, 'updateData']);
     Route::post("delete_blog", [BlogController::class, 'deleteData']);
@@ -295,6 +304,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("update_website_faq", [WebsiteFaqController::class, 'updateData']);
     Route::post("delete_website_faq", [WebsiteFaqController::class, 'deleteData']);
     Route::post("update_website_about", [WebsiteAboutController::class, 'updateData']);
+    Route::post("remove_website_about_background", [WebsiteAboutController::class, 'removeBackground']);
     Route::get("get_website_home_admin", [WebsiteHomeController::class, 'getData']);
     Route::get("get_website_about_admin", [WebsiteAboutController::class, 'getData']);
     Route::get("get_website_services_admin", [WebsiteServiceController::class, 'getData']);
@@ -558,6 +568,8 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1'], function () {
     Route::get("get_website_home", [WebsiteHomeController::class, 'getPublicHome']);
     Route::get("get_blog_categories", [BlogCategoryController::class, 'getData']);
     Route::get("get_blog_categories/{id}", [BlogCategoryController::class, 'getDataById']);
+    Route::get("get_website_blog_section", [WebsiteBlogSectionController::class, 'getData']);
+    Route::get("get_website_contact_section", [WebsiteContactSectionController::class, 'getData']);
     Route::get("get_public_blogs", [BlogController::class, 'getPublicBlogs']);
     Route::get("get_public_blog/{slug}", [BlogController::class, 'getPublicBlogBySlug']);
     Route::get("get_website_services", [WebsiteServiceController::class, 'getPublicServices']);

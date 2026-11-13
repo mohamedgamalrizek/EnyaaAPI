@@ -147,11 +147,13 @@ class WebsiteHomeController extends Controller
                 }
             }
 
-            if ($request->hasFile('hero_banner')) {
-                if ($dataModel->hero_banner) {
-                    Helpers::deleteImage($dataModel->hero_banner);
+            foreach (['hero_banner', 'hero_banner_2', 'hero_banner_3', 'review_image_1', 'review_image_2', 'review_image_3', 'review_image_4', 'review_image_5', 'review_image_6'] as $field) {
+                if ($request->hasFile($field)) {
+                    if ($dataModel->{$field}) {
+                        Helpers::deleteImage($dataModel->{$field});
+                    }
+                    $dataModel->{$field} = Helpers::uploadImage('website/home/', $request->file($field));
                 }
-                $dataModel->hero_banner = Helpers::uploadImage('website/home/', $request->file('hero_banner'));
             }
 
             $dataModel->save();
@@ -162,13 +164,39 @@ class WebsiteHomeController extends Controller
         }
     }
 
-    public function removeHeroBanner()
+    public function removeHeroBanner(Request $request)
     {
+        $field = $request->input('field', 'hero_banner');
+        if (!in_array($field, ['hero_banner', 'hero_banner_2', 'hero_banner_3'], true)) {
+            return Helpers::errorResponse("invalid banner field");
+        }
+
         try {
             $dataModel = $this->getContent();
-            if ($dataModel->hero_banner) {
-                Helpers::deleteImage($dataModel->hero_banner);
-                $dataModel->hero_banner = null;
+            if ($dataModel->{$field}) {
+                Helpers::deleteImage($dataModel->{$field});
+                $dataModel->{$field} = null;
+                $dataModel->save();
+            }
+
+            return Helpers::successResponse("successfully");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
+    public function removeReviewImage(Request $request)
+    {
+        $field = $request->input('field');
+        if (!in_array($field, ['review_image_1', 'review_image_2', 'review_image_3', 'review_image_4', 'review_image_5', 'review_image_6'], true)) {
+            return Helpers::errorResponse("invalid review image field");
+        }
+
+        try {
+            $dataModel = $this->getContent();
+            if ($dataModel->{$field}) {
+                Helpers::deleteImage($dataModel->{$field});
+                $dataModel->{$field} = null;
                 $dataModel->save();
             }
 

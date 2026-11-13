@@ -109,9 +109,21 @@ class WebsiteServiceController extends Controller
 
     public function updateSection(Request $request)
     {
+        foreach (['youtube_video_url_1', 'youtube_video_url_2'] as $field) {
+            $url = $request->input($field);
+            if ($url !== null && $url !== '') {
+                $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+                $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+                if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)
+                    || !preg_match('/^(?:youtu\.be|(?:[a-z0-9-]+\.)*youtube(?:-nocookie)?\.com)$/', $host)) {
+                    return Helpers::errorResponse('يرجى إدخال رابط يوتيوب صحيح');
+                }
+            }
+        }
+
         try {
             $section = $this->getSection();
-            foreach (['title', 'title_ar', 'description', 'description_ar'] as $field) {
+            foreach (['title', 'title_ar', 'description', 'description_ar', 'youtube_video_url_1', 'youtube_video_url_2'] as $field) {
                 if ($request->has($field)) {
                     $section->{$field} = $request->{$field};
                 }

@@ -102,7 +102,7 @@ class WebsiteAboutController extends Controller
                 $dataModel->section_one_images = $images;
             }
 
-            foreach (['section_two_image_one', 'section_two_image_two', 'section_two_image_three'] as $field) {
+            foreach (['description_background_image', 'section_two_image_one', 'section_two_image_two', 'section_two_image_three'] as $field) {
                 if ($request->hasFile($field)) {
                     if ($dataModel->{$field}) {
                         Helpers::deleteImage($dataModel->{$field});
@@ -118,4 +118,20 @@ class WebsiteAboutController extends Controller
             return Helpers::errorResponse("error");
         }
     }
+    public function removeBackground()
+    {
+        try {
+            $dataModel = $this->getContent();
+            if ($dataModel->description_background_image) {
+                Helpers::deleteImage($dataModel->description_background_image);
+                $dataModel->description_background_image = null;
+                $dataModel->save();
+            }
+
+            return Helpers::successResponse("successfully");
+        } catch (\Exception $e) {
+            return Helpers::errorResponse("error");
+        }
+    }
+
 }

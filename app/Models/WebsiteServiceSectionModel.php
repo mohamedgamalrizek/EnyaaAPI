@@ -16,5 +16,7 @@ class WebsiteServiceSectionModel extends Model
         'title_ar',
         'description',
         'description_ar',
+        'youtube_video_url_1',
+        'youtube_video_url_2',
     ];
 }

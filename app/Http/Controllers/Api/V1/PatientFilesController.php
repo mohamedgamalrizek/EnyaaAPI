@@ -19,7 +19,7 @@ class PatientFilesController extends Controller
         
         $validator = Validator::make(request()->all(), [
           'file_name' => 'required',
-          'file' => 'required',
+          'file' => 'required|file|max:15360',
           'patient_id' => 'required'
           
     ]);
@@ -115,7 +115,8 @@ function updateData(Request $request){
 
 
     $validator = Validator::make(request()->all(), [
-        'id' => 'required'
+        'id' => 'required',
+        'file' => 'sometimes|file|max:15360'
   ]);
   if ($validator->fails())
   return response (["response"=>400],400);

@@ -12,7 +12,10 @@ class WebsiteHomeContentModel extends Model
     protected $table = 'website_home_contents';
 
     protected $fillable = [
+        'review_image_1', 'review_image_2', 'review_image_3', 'review_image_4', 'review_image_5', 'review_image_6',
         'hero_banner',
+        'hero_banner_2',
+        'hero_banner_3',
         'hero_title',
         'hero_title_ar',
         'hero_description',
