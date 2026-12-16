@@ -92,10 +92,11 @@ class PatientController extends Controller
 
         $validator = Validator::make(request()->all(), [
             'f_name' => 'required',
-            'l_name' => 'required'
+            'l_name' => 'required',
+            'association_name' => 'nullable|string|max:150',
         ]);
         if ($validator->fails())
-            return response (["response"=>400],400);
+            return response(["response" => 400, "message" => $validator->errors()->first()], 400);
 
         try{
 
@@ -104,6 +105,7 @@ class PatientController extends Controller
 
             $dataModel->f_name = $request->f_name ;
             $dataModel->l_name = $request->l_name ;
+            $dataModel->association_name = $request->input('association_name');
 
 
             if(isset($request->isd_code)){ $dataModel->isd_code = $request->isd_code ;}
@@ -153,12 +155,17 @@ class PatientController extends Controller
 
 
         $validator = Validator::make(request()->all(), [
-            'id' => 'required'
+            'id' => 'required',
+            'association_name' => 'nullable|string|max:150',
         ]);
         if ($validator->fails())
-            return response (["response"=>400],400);
+            return response(["response" => 400, "message" => $validator->errors()->first()], 400);
         try{
             $dataModel= PatientModel::where("id",$request->id)->first();
+
+            if ($request->has('association_name')) {
+                $dataModel->association_name = $request->input('association_name');
+            }
 
             if(isset($request->f_name)){ $dataModel->f_name = $request->f_name ;}
             if(isset($request->l_name)){ $dataModel->l_name = $request->l_name ;}
@@ -366,6 +373,7 @@ class PatientController extends Controller
                 $q->where(DB::raw('CONCAT(patients.f_name, " ", patients.l_name)'), 'like', '%' . $search . '%')
                     ->orWhere('patients.id', 'like', '%' . $search . '%')
                     ->orWhere('patients.phone', 'like', '%' . $search . '%')
+                    ->orWhere('patients.association_name', 'like', '%' . $search . '%')
                     ->orWhere('patients.city', 'like', '%' . $search . '%')
                     ->orWhere('patients.state', 'like', '%' . $search . '%')
                     ->orWhere('patients.address', 'like', '%' . $search . '%')

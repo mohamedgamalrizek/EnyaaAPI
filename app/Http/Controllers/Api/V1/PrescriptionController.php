@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\CentralLogics\Helpers;
 use Illuminate\Http\Request;
-use PDF;
+use App\Support\PdfDocument;
 use App\Http\Controllers\Api\V1\NotificationCentralController;
 
 class PrescriptionController extends Controller
@@ -65,8 +65,7 @@ class PrescriptionController extends Controller
             ->where('id_name', '=', 'address')
             ->value('value');
 
-        $pdf = PDF::loadView('prescriptions.pdf', ['prescription' => $prescription]);
-        return $pdf->stream('prescription.pdf', ['Attachment' => false]);
+        return PdfDocument::render('prescriptions.pdf', ['prescription' => $prescription], 'prescription.pdf');
     }
     public function generate_blank_prescriptionsPDF($id)
     {
@@ -121,8 +120,7 @@ class PrescriptionController extends Controller
             ->where('id_name', '=', 'address')
             ->value('value');
 
-        $pdf = PDF::loadView('blank_prescriptions.pdf', ['prescription' => $prescription]);
-        return $pdf->stream('prescription.pdf', ['Attachment' => false]);
+        return PdfDocument::render('blank_prescriptions.pdf', ['prescription' => $prescription], 'prescription.pdf');
     }
 
     public function getDataPeg(Request $request)

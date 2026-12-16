@@ -1,19 +1,14 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="UTF-8">
     <title>Invoice #{{ $invoice->id }}</title>
     <style>
-      @import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
       @page {
         margin: 5px;
       }
-      @font-face {
-        font-family: "Inter", sans-serif;
-        font-style: normal;
-        font-weight: 400;
-      }
       body {
-        font-family: "Inter", sans-serif;
+        font-family: dejavusans, sans-serif;
         margin: 0;
         padding: 0;
         background-color: #ffffff;
@@ -114,17 +109,12 @@
             <!-- Hospital Logo and Name Section -->
             <td style="vertical-align: top; width: 50%; border: 0; padding: 0">
               <div style="text-align: left">
-                <img
-                  src="{{ public_path('storage/' . $invoice->logo) }}"
-                  alt="Hospital Logo"
-                  class="hospital-logo"
-                  style="width: 50px; height: auto; margin-bottom: 10px"
-                />
+                @include('pdf.logo', ['logo' => $invoice->logo ?? null, 'width' => 50])
                 <h1 style="font-size: 24px; color: #333; margin: 0">
-                  {{ $invoice->clinic_name }}
+                  @include('pdf.text', ['text' => $invoice->clinic_name])
                 </h1>
                 <p style="font-size: 12px; color: #666; margin-top: 5px; margin-bottom: 0;">
-                  {{ $invoice->address }}<br />
+                  @include('pdf.text', ['text' => $invoice->address])<br />
                   Phone: {{ $invoice->phone }} , {{ $invoice->phone_second }} <br />
                   Email: {{ $invoice->email }}
                 </p>
@@ -188,7 +178,7 @@
         <tbody>
           @foreach ($invoice->items as $item)
           <tr>
-            <td style="border: none; padding: 8px; font-size: 14px">{{ $item->description }}</td>
+            <td style="border: none; padding: 8px; font-size: 14px">@include('pdf.text', ['text' => $item->description])</td>
             <td style="border: none; padding: 8px; font-size: 14px">{{ $item->quantity }}</td>
             <td style="border: none; padding: 8px; font-size: 14px">{{ number_format($item->total_price, 2) }}</td>
           </tr>
@@ -215,7 +205,7 @@
       <!-- Payment Status and Created Date -->
       <div class="footer">
         <p class="paymentStatus">Payment Status: {{ $invoice->status }}</p>
-        <p>Created At: {{ $invoice->created_at }}</p>
+        <p>Created At: {{ $invoice->created_at ? \Illuminate\Support\Carbon::parse($invoice->created_at)->format('d M Y h:i A') : '' }}</p>
       </div>
 
       <!-- Additional Information -->

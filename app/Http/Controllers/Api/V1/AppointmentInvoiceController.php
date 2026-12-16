@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AppointmentInvoiceModel;
 use App\Models\AllTransactionModel;
-use PDF;
+use App\Support\PdfDocument;
 use Illuminate\Support\Facades\Validator;
 use App\CentralLogics\Helpers;
 use Illuminate\Support\Facades\DB;
@@ -66,8 +66,7 @@ class AppointmentInvoiceController extends Controller
    
       
 
-     $pdf = PDF::loadView('invoice.pdf', ['invoice' => $invoice]);
-     return $pdf->stream('invoice.pdf', ['Attachment' => false]);
+     return PdfDocument::render('invoice.pdf', ['invoice' => $invoice], 'invoice.pdf');
   }
   function getDataByAppId($id)
     {

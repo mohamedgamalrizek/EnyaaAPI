@@ -159,6 +159,7 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("update_appointment_status", [AppointmentController::class, 'updateStatus']);
     Route::post("appointment_rescheduled", [AppointmentController::class, 'appointmentResch']);
     Route::post("update_appointment_to_paid", [AppointmentController::class, 'updateStatusToPaid']);
+    Route::post("update_appointment_payment_status", [AppointmentController::class, 'updatePaymentStatus']);
 
     //Appointment Cancellation
     Route::post("appointment_cancellation", [AppointmentCancellationRedController::class, 'addData']);
@@ -400,6 +401,9 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1'], function () {
     Route::get("get_appointment_status_log", [AppointmentStatusLogController::class, 'getData']);
     Route::get("get_appointment_status_log_page", [AppointmentStatusLogController::class, 'getDataPeg']);
     Route::get("get_appointment_status_log/{id}", [AppointmentStatusLogController::class, 'getDataById']);
+    Route::post("appointment_status_log/{id}/trash", [AppointmentStatusLogController::class, 'trash'])->middleware('auth:sanctum')->whereNumber('id');
+    Route::post("appointment_status_log/{id}/restore", [AppointmentStatusLogController::class, 'restore'])->middleware('auth:sanctum')->whereNumber('id');
+    Route::post("appointment_status_log/{id}/destroy", [AppointmentStatusLogController::class, 'destroy'])->middleware('auth:sanctum')->whereNumber('id');
 
 
 

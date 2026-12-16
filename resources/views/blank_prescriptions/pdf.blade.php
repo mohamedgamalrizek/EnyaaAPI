@@ -2,16 +2,16 @@
 <html>
 
 <head>
+    <meta charset="UTF-8">
     <title>Prescription</title>
     <style>
-        @import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
 
         @page {
-            margin: 2px;
+            margin: 8mm;
         }
 
         body {
-            font-family: "Inter", sans-serif;
+            font-family: dejavusans, sans-serif;
             margin: 0;
             padding: 0;
             background-color: #ffffff;
@@ -139,10 +139,9 @@
                     <!-- Hospital Logo and Name Section -->
                     <td style="vertical-align: top; width: 50%; border: 0; padding: 0">
                         <div style="text-align: left">
-                            <img src="{{ public_path('storage/' . $prescription->logo) }}" alt="Hospital Logo"
-                                class="hospital-logo" style="width: 70px; height: auto; margin-bottom: 10px" />
+                            @include('pdf.logo', ['logo' => $prescription->logo ?? null, 'width' => 70])
                             <h1 style="font-size: 24px; color: #333; margin: 0">
-                                {{ $prescription->clinic_name }}
+                                @include('pdf.text', ['text' => $prescription->clinic_name])
                             </h1>
                             <p
                                 style="
@@ -151,7 +150,7 @@
                     margin-top: 5px;
                     margin-bottom: 0;
                   ">
-                                {{ $prescription->address }}<br />
+                                @include('pdf.text', ['text' => $prescription->address])<br />
                                 Phone: {{ $prescription->phone }}
                                 ,{{ $prescription->phone_second }} <br />
                                 Email: {{ $prescription->email }}
@@ -205,8 +204,8 @@
                         </td>
                         <td style="text-align: right">
                             <p>Dr. {{ $prescription->doct_f_name }} {{ $prescription->doct_l_name }}</p>
-                            <p>{{ $prescription->doct_specialization }}</p>
-                            <p>{{ $prescription->dept_title }}</p>
+                            <p>@include('pdf.text', ['text' => $prescription->doct_specialization])</p>
+                            <p>@include('pdf.text', ['text' => $prescription->dept_title])</p>
                         </td>
                     </tr>
                     <tr></tr>

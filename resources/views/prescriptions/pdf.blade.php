@@ -2,16 +2,16 @@
 <html>
 
 <head>
+    <meta charset="UTF-8">
     <title>Prescription</title>
     <style>
-    @import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
 
     @page {
         margin: 5px;
     }
 
     body {
-        font-family: "Inter", sans-serif;
+        font-family: dejavusans, sans-serif;
         margin: 0;
         padding: 0;
         background-color: #ffffff;
@@ -139,10 +139,9 @@
                     <!-- Hospital Logo and Name Section -->
                     <td style="vertical-align: top; width: 50%; border: 0; padding: 0">
                         <div style="text-align: left">
-                            <img src="{{ public_path('storage/' . $prescription->logo) }}" alt="Hospital Logo"
-                                class="hospital-logo" style="width: 50px; height: auto; margin-bottom: 10px" />
+                            @include('pdf.logo', ['logo' => $prescription->logo ?? null, 'width' => 50])
                             <h1 style="font-size: 24px; color: #333; margin: 0">
-                                {{$prescription->clinic_name}}
+                                @include('pdf.text', ['text' => $prescription->clinic_name])
                             </h1>
                             <p style="
                     font-size: 12px;
@@ -150,7 +149,7 @@
                     margin-top: 5px;
                     margin-bottom: 0;
                   ">
-                                {{$prescription->address}}<br />
+                                @include('pdf.text', ['text' => $prescription->address])<br />
                                 Phone: {{$prescription->phone}}
                                 ,{{$prescription->phone_second}} <br />
                                 Email: {{$prescription->email}}
@@ -265,16 +264,16 @@
                     @foreach($prescription->items as $item)
                     <tr>
                         <td style="border: none; padding: 8px; font-size: 14px;padding-left:0;">
-                            {{ $item->medicine_name }}
+                            @include('pdf.text', ['text' => $item->medicine_name])
                         </td>
                         <td style="border: none; padding: 8px; font-size: 14px;padding-left:0;">
-                            {{ $item->duration }}
+                            @include('pdf.text', ['text' => $item->duration])
                         </td>
                         <td style="border: none; padding: 8px; font-size: 14px;padding-left:0;">
-                            {{ $item->time }}
+                            @include('pdf.text', ['text' => $item->time])
                         </td>
                         <td style="border: none; padding: 8px; font-size: 14px;padding-left:0;">
-                            {{ $item->notes ?? 'N/A' }}
+                            @include('pdf.text', ['text' => $item->notes ?? 'N/A'])
                         </td>
                     </tr>
                     @endforeach
@@ -284,11 +283,10 @@
 
         <div class="problems" style="margin-top:20px">
             <p>
-                <strong>Problem Description:</strong> {{ $prescription->problem_desc
-          }}
+                <strong>Problem Description:</strong> @include('pdf.text', ['text' => $prescription->problem_desc])
             </p>
-            <p><strong>Test:</strong> {{ $prescription->test }}</p>
-            <p><strong>Advice:</strong> {{ $prescription->advice }}</p>
+            <p><strong>Test:</strong> @include('pdf.text', ['text' => $prescription->test])</p>
+            <p><strong>Advice:</strong> @include('pdf.text', ['text' => $prescription->advice])</p>
         </div>
 
         <hr />
@@ -326,7 +324,7 @@
             </p>
         </div>
         <div class="footer">
-            <p>Generated on {{ now() }}</p>
+            <p>Generated on {{ now()->format('d M Y h:i A') }}</p>
         </div>
     </div>
 </body>

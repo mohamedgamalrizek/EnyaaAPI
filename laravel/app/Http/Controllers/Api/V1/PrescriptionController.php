@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use App\CentralLogics\Helpers;
 use Illuminate\Http\Request;
-use PDF;
+use App\Support\PdfDocument;
 class PrescriptionController extends Controller
 {
 
@@ -39,8 +39,7 @@ class PrescriptionController extends Controller
     //  return response($response, 200);
     
 
-        $pdf = PDF::loadView('prescriptions.pdf', ['prescription' => $prescription]);
-        return $pdf->download('prescription.pdf');
+        return PdfDocument::render('prescriptions.pdf', ['prescription' => $prescription], 'prescription.pdf', download: true);
     }
     function getDataById($id)
     {

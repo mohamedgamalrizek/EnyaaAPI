@@ -22,6 +22,43 @@ use App\Http\Controllers\Api\V1\NotificationCentralController;
 
 class AppointmentController extends Controller
 {
+    public function updatePaymentStatus(Request $request)
+    {
+        $values = $request->validate([
+            'appointment_id' => 'required|integer|min:1',
+            'payment_status' => 'required|in:Unpaid,Deferred,Pending',
+        ]);
+
+        $roles = DB::table('users_role_assign')
+            ->join('roles', 'roles.id', '=', 'users_role_assign.role_id')
+            ->where('users_role_assign.user_id', $request->user()->id)
+            ->pluck('roles.id', 'roles.name');
+        $allowed = $roles->keys()->contains(fn ($name) => strtolower($name) === 'admin')
+            || DB::table('role_permission')
+                ->join('permission', 'permission.id', '=', 'role_permission.permission_id')
+                ->whereIn('role_permission.role_id', $roles->values())
+                ->where('permission.name', 'APPOINTMENT_UPDATE')
+                ->exists();
+        abort_unless($allowed, 403, 'ليس لديك صلاحية تعديل الموعد');
+
+        return DB::transaction(function () use ($values) {
+            $appointment = AppointmentModel::whereKey($values['appointment_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!in_array($appointment->payment_status, [null, 'Unpaid', 'Pending', 'Deferred', 'Not Paid'], true)) {
+                return Helpers::errorResponse('لا يمكن تعديل حالة دفع تم تسويتها');
+            }
+
+            $appointment->payment_status = $values['payment_status'];
+            if (!$appointment->save()) {
+                return Helpers::errorResponse('تعذر تحديث حالة الدفع');
+            }
+
+            return Helpers::successResponse('تم تحديث حالة الدفع');
+        });
+    }
+
     //update status to paid
     function updateStatusToPaid(Request $request)
     {
@@ -115,12 +152,37 @@ class AppointmentController extends Controller
             'fee' => 'required|numeric|min:0',
             'unit_total_amount' => 'sometimes|required|numeric|min:0',
             'service_charge' => 'required',
-            'invoice_description' => 'required'
+            'invoice_description' => 'required',
+            'session_services' => 'sometimes|required|array|min:1|max:50',
+            'session_services.*.description' => 'required|string|max:250',
+            'session_services.*.price' => 'required|numeric|decimal:0,2|min:0|max:99999999.99',
 
         ]);
 
         if ($validator->fails())
-            return response(["response" => 400], 400);
+            return response(["response" => 400, "message" => $validator->errors()->first()], 400);
+
+        $totalAmount = $request->total_amount;
+        $sessionItems = null;
+        if ($request->has('session_services')) {
+            if ($request->type !== 'Emergency') {
+                return response(['response' => 422, 'message' => 'يمكن إضافة الخدمات لحجز جلسة فقط'], 422);
+            }
+
+            if ($request->filled('coupon_id') || $request->filled('coupon_title')
+                || (float) $request->coupon_value !== 0.0 || (float) $request->coupon_off_amount !== 0.0
+                || (float) $request->service_charge !== 0.0 || (float) $request->tax !== 0.0
+                || (float) $request->unit_tax_amount !== 0.0) {
+                return response(['response' => 422, 'message' => 'إجمالي الجلسة يُحسب من أسعار الخدمات فقط'], 422);
+            }
+
+            $services = collect($validator->validated()['session_services']);
+            $sessionItems = $services->map(fn ($service) => [
+                'description' => trim($service['description']),
+                'price_cents' => (int) round((float) $service['price'] * 100),
+            ]);
+            $totalAmount = $sessionItems->sum('price_cents') / 100;
+        }
 
         try {
             DB::beginTransaction();
@@ -173,7 +235,7 @@ class AppointmentController extends Controller
 
                 $dataTXNModel = new AllTransactionModel;
                 $dataTXNModel->payment_transaction_id = $request->payment_transaction_id;
-                $dataTXNModel->amount  = $request->total_amount;
+                $dataTXNModel->amount  = $totalAmount;
                 $dataTXNModel->user_id  = $request->user_id;
                 $dataTXNModel->patient_id  = $patientId;
 
@@ -194,7 +256,7 @@ class AppointmentController extends Controller
                         return Helpers::errorResponse("error");
                     }
                     $userOldAmount = $userModel->wallet_amount ?? 0;
-                    $deductAmount = $request->total_amount;
+                    $deductAmount = $totalAmount;
                     if ($userOldAmount < $deductAmount) {
                         DB::rollBack();
                         return Helpers::errorResponse("Iinsufficient amount in wallet");
@@ -263,8 +325,11 @@ class AppointmentController extends Controller
                 $dataInvoiceModel->user_id = $request->user_id;
 
                 $dataInvoiceModel->appointment_id  = $dataModel->id;
-                $dataInvoiceModel->status = $request->payment_status;
-                $dataInvoiceModel->total_amount  = $request->total_amount;
+                // Deferred and pending describe the booking. The invoice stays unpaid until settlement.
+                $dataInvoiceModel->status = in_array($request->payment_status, ['Deferred', 'Pending'], true)
+                    ? 'Unpaid'
+                    : $request->payment_status;
+                $dataInvoiceModel->total_amount  = $totalAmount;
                 $dataInvoiceModel->invoice_date = $date;
                 $dataInvoiceModel->created_at = $timeStamp;
                 $dataInvoiceModel->updated_at = $timeStamp;
@@ -276,35 +341,49 @@ class AppointmentController extends Controller
 
                 if ($qResponceInvoice) {
 
-                    $dataInvoiceItemModel = new AppointmentInvoiceItemModel;
-                    $dataInvoiceItemModel->invoice_id = $dataInvoiceModel->id;
-                    $dataInvoiceItemModel->description  = $request->invoice_description;
-                    $dataInvoiceItemModel->quantity = 1;
-                    $dataInvoiceItemModel->unit_price  = $request->fee;
-                    $dataInvoiceItemModel->service_charge =  $request->service_charge;
-                    $dataInvoiceItemModel->total_price = $request->unit_total_amount;
-                    $dataInvoiceItemModel->unit_tax  = $request->tax ?? 0;
-                    $dataInvoiceItemModel->unit_tax_amount  = $request->unit_tax_amount ?? 0;
+                    $items = $sessionItems === null
+                        ? [[
+                            'description' => $request->invoice_description,
+                            'unit_price' => $request->fee,
+                            'service_charge' => $request->service_charge,
+                            'total_price' => $request->unit_total_amount,
+                            'unit_tax' => $request->tax ?? 0,
+                            'unit_tax_amount' => $request->unit_tax_amount ?? 0,
+                        ]]
+                        : $sessionItems->map(fn ($item) => [
+                            'description' => $item['description'],
+                            'unit_price' => $item['price_cents'] / 100,
+                            'service_charge' => 0,
+                            'total_price' => $item['price_cents'] / 100,
+                            'unit_tax' => 0,
+                            'unit_tax_amount' => 0,
+                        ])->all();
 
-                    $dataInvoiceItemModel->created_at = $timeStamp;
-                    $dataInvoiceItemModel->updated_at = $timeStamp;
+                    $invoiceItems = array_map(fn ($item) => $item + [
+                        'invoice_id' => $dataInvoiceModel->id,
+                        'quantity' => 1,
+                        'created_at' => $timeStamp,
+                        'updated_at' => $timeStamp,
+                    ], $items);
 
-                    $qResponceInvoiceItem = $dataInvoiceItemModel->save();
-                    if ($qResponceInvoiceItem) {
+                    if (AppointmentInvoiceItemModel::insert($invoiceItems)) {
                         if (isset($request->payment_transaction_id)) {
                             $dataPaymentModel = new AppointmentPaymentModel;
                             $dataPaymentModel->txn_id = $dataTXNModel->id;
                             $dataPaymentModel->invoice_id   = $dataInvoiceModel->id;
-                            $dataPaymentModel->amount   = $request->total_amount;
+                            $dataPaymentModel->amount   = $totalAmount;
                             $dataPaymentModel->payment_time_stamp   = $timeStamp;
                             $dataPaymentModel->payment_method   = $request->payment_method;
                             $dataPaymentModel->created_at = $timeStamp;
                             $dataPaymentModel->updated_at = $timeStamp;
-                            $qResponcePayment = $dataPaymentModel->save();
-                        }
-                        if (isset($request->payment_transaction_id)) {
+                            if (!$dataPaymentModel->save()) {
+                                throw new \RuntimeException('Unable to save appointment payment.');
+                            }
+
                             $dataTXNModel->appointment_id = $dataModel->id;
-                            $dataTXNModel->save();
+                            if (!$dataTXNModel->save()) {
+                                throw new \RuntimeException('Unable to link appointment transaction.');
+                            }
                         }
 
 
@@ -561,6 +640,7 @@ class AppointmentController extends Controller
                 'appointments.*',
                 'patients.user_id',
                 'patients.f_name as patient_f_name',
+                'patients.association_name as patient_association_name',
                 'patients.dob as patient_dob',
                 'patients.l_name as patient_l_name',
                 'patients.l_name as patient_l_name',
@@ -650,6 +730,7 @@ class AppointmentController extends Controller
                 'appointments.*',
                 'patients.user_id',
                 'patients.f_name as patient_f_name',
+                'patients.association_name as patient_association_name',
                 'patients.l_name as patient_l_name',
                 'department.title as dept_title',
                 'users.f_name as doct_f_name',
@@ -801,6 +882,7 @@ class AppointmentController extends Controller
                 'appointments.*',
                 'patients.user_id',
                 'patients.f_name as patient_f_name',
+                'patients.association_name as patient_association_name',
                 'patients.l_name as patient_l_name',
                 'patients.phone as patient_phone',
                 'department.title as dept_title',
@@ -847,6 +929,7 @@ class AppointmentController extends Controller
                     ->orWhere('appointments.type', 'like', '%' . $search . '%')
                     ->orWhere('appointments.meeting_id', 'like', '%' . $search . '%')
                     ->orWhere('appointments.payment_status', 'like', '%' . $search . '%')
+                    ->orWhere('patients.association_name', 'like', '%' . $search . '%')
                     ->orWhere('appointments.current_cancel_req_status', 'like', '%' . $search . '%')
                     ->orWhere('doctors.specialization', 'like', '%' . $search . '%');
             });
@@ -882,6 +965,7 @@ class AppointmentController extends Controller
                 'appointments.*',
                 'patients.user_id',
                 'patients.f_name as patient_f_name',
+                'patients.association_name as patient_association_name',
                 'patients.l_name as patient_l_name',
                 'patients.phone as patient_phone',
                 'department.title as dept_title',
@@ -925,6 +1009,7 @@ class AppointmentController extends Controller
                     ->orWhere('appointments.type', 'like', '%' . $search . '%')
                     ->orWhere('appointments.meeting_id', 'like', '%' . $search . '%')
                     ->orWhere('appointments.payment_status', 'like', '%' . $search . '%')
+                    ->orWhere('patients.association_name', 'like', '%' . $search . '%')
                     ->orWhere('appointments.current_cancel_req_status', 'like', '%' . $search . '%')
                     ->orWhere('doctors.specialization', 'like', '%' . $search . '%');
             });
