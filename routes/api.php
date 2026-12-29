@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\V1\RazorpayPaymentController;
 use App\Http\Controllers\Api\V1\WebhookController;
 use App\Http\Controllers\Api\V1\PaymentGatewayController;
 use App\Http\Controllers\Api\V1\PatientFilesController;
+use App\Http\Controllers\Api\V1\PatientFormController;
 use App\Http\Controllers\Api\V1\AdminNotificationController;
 use App\Http\Controllers\Api\V1\AppointmentStatusLogController;
 use App\Http\Controllers\Api\V1\SmtpController;
@@ -268,6 +269,10 @@ Route::group(['prefix' => 'v1', 'namespace' => 'api\v1', 'middleware' => 'auth:s
     Route::post("add_patient_file", [PatientFilesController::class, 'addData']);
     Route::post("update_patient_file", [PatientFilesController::class, 'updateData']);
     Route::post("delete_patient_file", [PatientFilesController::class, 'deleteData']);
+
+    //PatientForms
+    Route::get("get_patient_forms/patient/{id}", [PatientFormController::class, 'getDataByPatientId'])->whereNumber('id');
+    Route::post("save_patient_form", [PatientFormController::class, 'saveData']);
 
     Route::post("delete_contact_us_form_data", [ContactFormInboxController::class, 'deleteData']);
 

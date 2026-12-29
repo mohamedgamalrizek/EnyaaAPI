@@ -58,6 +58,7 @@ class PatientController extends Controller
             }
             foreach (['appointment_status_log', 'prescription', 'appointment_invoice', 'all_transaction'] as $table) $related($table)->delete();
             DB::table('patient_files')->where('patient_id', $patient->id)->delete();
+            DB::table('patient_forms')->where('patient_id', $patient->id)->delete();
             DB::table('appointments')->whereIn('id', $appointments)->delete();
             DB::table('patients')->where('id', $patient->id)->delete();
             return $files;
